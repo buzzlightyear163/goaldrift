@@ -783,3 +783,32 @@ body {
   place-items: center;
   line-height: 1;
 }
+
+/* caption for the living ring */
+.v2-field-cap {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 22px;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 12px/1 var(--mono);
+  letter-spacing: 0.02em;
+  color: var(--ink-3);
+  z-index: 2;
+}
+.v2-field-cap i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px rgba(31, 75, 255, 0.14);
+  animation: capPulse 2.4s ease-in-out infinite;
+}
+@keyframes capPulse {
+  50% { box-shadow: 0 0 0 7px rgba(31, 75, 255, 0.04); }
+}
+@media (max-width: 900px) {
+  .v2-field-cap { right: auto; left: 0; bottom: 12px; }
+}

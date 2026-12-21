@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom';
 import { useAgents } from '../lib/agents';
+import { useMemo } from 'react';
 import { Field } from '../components/Field';
+import { fieldEvents } from '../lib/events';
 import { Monitor } from '../components/Monitor';
 import { useMarkets } from '../lib/api';
 import { LAMPORT } from '../data/registry';
 import { CAInput } from '../components/CAInput';
-import { Dial, Ext } from '../components/ui';
+import { Ext } from '../components/ui';
 import { fmtUsd, fmtScore } from '../lib/format';
 import { BANDS, WEIGHTS } from '../lib/drift';
 import { Badge } from '../components/Badge';
@@ -19,11 +21,12 @@ export default function Home() {
   const live = instar.mode === 'live';
   const hopTo = instar.entries.find((e) => e.dest === 'intermediary' && e.to)?.to;
   const hop = hopTo ? `${hopTo.slice(0, 4)}…${hopTo.slice(-4)}` : null;
+  const events = useMemo(() => fieldEvents(instar), [instar]);
 
   return (
     <>
       <section className="v2-hero">
-        <Field drift={instarScore ?? 0} />
+        <Field drift={instarScore ?? 0} events={events} />
         <div className="wrap v2-hero-in">
           <div className="v2-copy">
             <Link to="/agent/instar" className={`v2-badge ${live ? '' : 'snap'}`}>
@@ -53,6 +56,9 @@ export default function Home() {
               <span>Solana mainnet · DexScreener · agents’ own feeds</span>
             </div>
           </div>
+          <p className="v2-field-cap">
+            <i /> Each pulse is a real INSTAR transaction{live ? ', read live' : ', from the 21 Dec snapshot'}
+          </p>
           <div className="v2-float" aria-hidden="false">
             <Link to="/agent/instar" className="fcard fcard-decl">
               <small>INSTAR declared</small>
@@ -132,14 +138,15 @@ export default function Home() {
         <div className="wrap">
           <div className="section-head">
             <div>
-              <div className="wpt">WPT 02 · How an agent is read</div>
+              <div className="wpt">How an agent is read</div>
               <h2 className="h2">Promise, ledger, gap.</h2>
             </div>
             <p className="lede">No sentiment, no price, no vibes. Four steps that anyone can repeat with a block explorer and the agent’s own words.</p>
           </div>
           <ol className="steps">
             <li>
-              <span className="steps-n mono">01</span>
+              <span className="steps-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/></svg></span>
+              <span className="steps-n">Step 1</span>
               <h3 className="h3">Declaration</h3>
               <p>What the agent said it will do with its money: the goal, the split, the addresses it may pay. Each line links to where it was said.</p>
               <div className="steps-eg mono">
@@ -147,13 +154,15 @@ export default function Home() {
               </div>
             </li>
             <li>
-              <span className="steps-n mono">02</span>
+              <span className="steps-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/></svg></span>
+              <span className="steps-n">Step 2</span>
               <h3 className="h3">Ledger</h3>
               <p>Every reward in and payment out of the wallet. Signatures are looked up on Solana mainnet and balances read directly, not taken on trust.</p>
               <div className="steps-eg mono">getSignatureStatuses · getBalance · getTransaction</div>
             </li>
             <li>
-              <span className="steps-n mono">03</span>
+              <span className="steps-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/></svg></span>
+              <span className="steps-n">Step 3</span>
               <h3 className="h3">Classification</h3>
               <p>Each outflow is goal spend, a neutral move (a swap inside the same wallet, a network fee), or off-plan. An address is off-plan when it was never declared.</p>
               <div className="steps-eg mono">
@@ -161,7 +170,8 @@ export default function Home() {
               </div>
             </li>
             <li>
-              <span className="steps-n mono">04</span>
+              <span className="steps-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M18.5 5.5l2 -2"/></svg></span>
+              <span className="steps-n">Step 4</span>
               <h3 className="h3">Score</h3>
               <p>Four signals with fixed weights and a published formula. Same inputs, same score. Signals without enough data sit out and say why.</p>
               <div className="steps-eg mono">0 on course → 100 off course</div>
@@ -173,7 +183,7 @@ export default function Home() {
       <section className="section" id="score">
         <div className="wrap score-grid">
           <div>
-            <div className="wpt">WPT 03 · The Drift Score</div>
+            <div className="wpt">The Drift Score</div>
             <h2 className="h2">One number, four reasons.</h2>
             <p className="lede" style={{ marginTop: 20 }}>
               Half of the score is diversion, because money landing somewhere undeclared is the clearest form of drift. The rest asks whether the split holds, whether purchases can be proven, and whether earned money just sits.
@@ -197,12 +207,15 @@ export default function Home() {
               const eg = agents.find((a) => scores[a.slug].band.id === b.id && a.mode !== 'unscored');
               return (
                 <div key={b.id} className="band">
-                  <Dial score={(lo + b.max) / 2} band={{ id: b.id, label: b.label, color: b.color }} size={52} />
+                  <span className="band-r" style={{ color: b.color }}>
+                    <i style={{ background: b.color, width: `${Math.max(8, b.max - lo)}%`, marginLeft: `${lo}%` }} />
+                  </span>
                   <div>
-                    <div className="band-h" style={{ color: b.color }}>
+                    <span className={`pill pill-${b.id}`}>
+                      <i />
                       {b.label}
-                    </div>
-                    <div className="mono dim small">
+                    </span>
+                    <div className="band-lo num">
                       {lo}–{b.max}
                     </div>
                   </div>
@@ -226,10 +239,13 @@ export default function Home() {
               );
             })}
             <div className="band band-x">
-              <Dial score={null} band={{ id: 'unscored', label: 'Unscored', color: 'var(--ink-3)' }} size={52} />
+              <span className="band-r" />
               <div>
-                <div className="band-h dim">Unscored</div>
-                <div className="mono dim small">no declaration</div>
+                <span className="pill pill-none">
+                  <i />
+                  Unscored
+                </span>
+                <div className="band-lo">no declaration</div>
               </div>
               <p className="dim small">No wallet or goal declared. Not a verdict, a missing promise.</p>
               <Link to="/agent/daughter" className="band-eg mono small">
@@ -244,7 +260,7 @@ export default function Home() {
         <div className="wrap">
           <div className="section-head">
             <div>
-              <div className="wpt">WPT 04 · Upcoming</div>
+              <div className="wpt">Upcoming</div>
               <h2 className="h2">Alerts and proof you can embed.</h2>
             </div>
             <p className="lede">Being built now, not live yet. Nothing on this site pretends otherwise.</p>

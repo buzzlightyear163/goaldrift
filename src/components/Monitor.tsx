@@ -50,16 +50,22 @@ export function Monitor({
   scores,
   markets,
   compact = false,
+  tabs = true,
+  offplan = false,
 }: {
   agents: AgentModel[];
   scores: Record<string, DriftResult>;
   markets?: Record<string, Market | null>;
   compact?: boolean;
+  /** Show the built-in filter tabs. Off when the page filters the list itself. */
+  tabs?: boolean;
+  /** Add an off-plan column. */
+  offplan?: boolean;
 }) {
   const nav = useNavigate();
   const [f, setF] = useState<Filter>('all');
   const list = agents.filter((a) =>
-    f === 'all' ? true : f === 'live' ? a.mode === 'live' || a.mode === 'snapshot' : a.mode === f,
+    !tabs || f === 'all' ? true : f === 'live' ? a.mode === 'live' || a.mode === 'snapshot' : a.mode === f,
   );
   const counts = {
     all: agents.length,
@@ -69,6 +75,7 @@ export function Monitor({
   };
   return (
     <div className="mon">
+      {tabs && (
       <div className="mon-bar">
         <div className="tabs" role="tablist" aria-label="Filter agents">
           {(
@@ -91,6 +98,7 @@ export function Monitor({
           </Link>
         )}
       </div>
+      )}
       <div className="mon-card">
         <table className="mon-t">
           <thead>
@@ -99,6 +107,7 @@ export function Monitor({
               <th>Stated goal</th>
               <th className="r">Earned</th>
               <th className="r">On the goal</th>
+              {offplan && <th className="r">Off-plan</th>}
               <th className="r">Held</th>
               <th>Drift Score</th>
               <th>Status</th>
@@ -127,6 +136,11 @@ export function Monitor({
                   <td className="mon-goal">{a.declaration.goalShort}</td>
                   <td className="r num">{un ? <span className="muted">—</span> : fmtUsd(t.inflowUsd, { compact: true })}</td>
                   <td className="r num">{un ? <span className="muted">—</span> : fmtUsd(t.goalUsd, { compact: true })}</td>
+                  {offplan && (
+                    <td className="r num" style={{ color: !un && t.offplanUsd > 0 ? 'var(--red)' : undefined }}>
+                      {un ? <span className="muted">—</span> : fmtUsd(t.offplanUsd, { compact: true })}
+                    </td>
+                  )}
                   <td className="r num">{un ? <span className="muted">—</span> : fmtUsd(t.heldUsd, { compact: true })}</td>
                   <td>
                     <span className="mon-score">

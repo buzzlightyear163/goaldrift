@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAgents } from '../lib/agents';
-import { RegistryTable } from '../components/RegistryTable';
+import { Monitor } from '../components/Monitor';
+import { useMarkets } from '../lib/api';
 import { CAInput } from '../components/CAInput';
 
 type Filter = 'all' | 'real' | 'demo' | 'unscored';
@@ -9,6 +10,7 @@ type Sort = 'drift' | 'earned' | 'offplan' | 'name';
 
 export default function Registry() {
   const { agents, scores } = useAgents();
+  const markets = useMarkets(agents.filter((a) => a.mint && a.mode !== 'demo').map((a) => a.mint!));
   const [f, setF] = useState<Filter>('all');
   const [sort, setSort] = useState<Sort>('drift');
   const [q, setQ] = useState('');
@@ -60,7 +62,7 @@ export default function Registry() {
       <section className="section-tight">
         <div className="wrap">
           <div className="reg-tools">
-            <div className="seg" role="tablist" aria-label="Filter">
+            <div className="tabs" role="tablist" aria-label="Filter">
               {(
                 [
                   ['all', 'All'],
@@ -70,7 +72,8 @@ export default function Registry() {
                 ] as const
               ).map(([k, l]) => (
                 <button key={k} role="tab" aria-selected={f === k} className={f === k ? 'on' : ''} onClick={() => setF(k)}>
-                  {l} <span className="dim">{counts[k]}</span>
+                  {l}
+                  <span>{counts[k]}</span>
                 </button>
               ))}
             </div>
@@ -90,7 +93,7 @@ export default function Registry() {
               </label>
             </div>
           </div>
-          {list.length ? <RegistryTable agents={list} scores={scores} /> : <p className="dim">Nothing matches “{q}”.</p>}
+          {list.length ? <Monitor agents={list} scores={scores} markets={markets?.tokens} tabs={false} offplan /> : <p className="dim">Nothing matches “{q}”.</p>}
 
           <div className="reg-below">
             <div className="panel reg-note">
