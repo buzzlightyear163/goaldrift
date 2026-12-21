@@ -8,6 +8,9 @@ import '@fontsource/ibm-plex-mono/600.css';
 import './styles/global.css';
 import './styles/components.css';
 import './styles/pages.css';
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
+import './styles/v2.css';
 import App from './App';
 
 /* Deployed builds use clean URLs; the standalone preview build (VITE_ROUTER=hash) routes on the hash. */

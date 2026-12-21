@@ -34,9 +34,10 @@ export function CAInput({ initial = '', size = 'lg', examples = true }: { initia
         <label htmlFor={`ca-${size}`} className="sr-only">
           Solana contract address
         </label>
-        <span className="ca-pre label" aria-hidden="true">
-          CA
-        </span>
+        <svg className="ca-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
+          <path d="M20 20l-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
         <input
           id={`ca-${size}`}
           value={v}
