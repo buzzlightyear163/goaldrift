@@ -258,7 +258,7 @@ function Report({ rep }: { rep: TokenReport }) {
             <p className="dim small">Token accounts, not people. Pools and bonding curves are included and often hold the most.</p>
           </>
         ) : (
-          <p className="dim small">Holder data unavailable.</p>
+          <p className="dim small">Free public Solana RPCs refuse holder lookups. This fills in once a private RPC is set as SOLANA_RPC.</p>
         )}
       </div>
 
@@ -291,9 +291,9 @@ function Report({ rep }: { rep: TokenReport }) {
         )}
       </div>
 
-      {rep.errors.length > 0 && (
+      {rep.errors.filter((e) => !/getTokenLargestAccounts/.test(e)).length > 0 && (
         <div className="inv-errs mono small dim">
-          {rep.errors.map((e) => (
+          {rep.errors.filter((e) => !/getTokenLargestAccounts/.test(e)).map((e) => (
             <div key={e}>{e}</div>
           ))}
         </div>
