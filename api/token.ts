@@ -62,7 +62,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   let kind: 'mint' | 'wallet' | 'program' | 'other' | 'missing' | 'unknown' = 'unknown';
   let mint: Json = null;
+  let account: Json = null;
   if (acc.status === 'fulfilled') {
+    const raw = acc.value?.value;
+    if (raw) account = { owner: raw.owner, executable: !!raw.executable, encoding: Array.isArray(raw.data) ? raw.data[1] : raw.data?.program ?? typeof raw.data, parsedType: raw.data?.parsed?.type ?? null };
     const v = acc.value?.value;
     if (!v) kind = 'missing';
     else if ((v.owner === TOKEN || v.owner === TOKEN22) && v.data?.parsed?.type === 'mint') {
@@ -156,5 +159,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=120');
-  return res.status(200).json({ ca, fetchedAt: new Date().toISOString(), kind, name, symbol, mint, holders, market, namesakes, errors });
+  return res.status(200).json({ ca, fetchedAt: new Date().toISOString(), kind, account, name, symbol, mint, holders, market, namesakes, errors });
 }
