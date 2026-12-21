@@ -30,34 +30,49 @@ async function get(url: string, ms = 8000): Promise<Json> {
   }
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 let rpcUsed = '';
-async function rpc(method: string, params: unknown[], ms = 7000): Promise<Json> {
+/**
+ * Calls the first endpoint that answers. With needResult, an endpoint that answers null
+ * (for example one without old history) does not count as an answer, and the next one is asked.
+ */
+async function rpc(method: string, params: unknown[], opts: { ms?: number; needResult?: boolean; endpoints?: string[] } = {}): Promise<Json> {
+  const { ms = 7000, needResult = false, endpoints = RPCS } = opts;
   let last: unknown;
-  for (const url of RPCS) {
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), ms);
-    try {
-      const r = await fetch(url, {
-        method: 'POST',
-        signal: ctl.signal,
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-      });
-      if (!r.ok) throw new Error(`${method}: ${r.status}`);
-      const j = await r.json();
-      if (j.error) throw new Error(`${method}: ${j.error.message ?? 'error'}`);
-      rpcUsed = new URL(url).host;
-      return j.result;
-    } catch (e) {
-      last = e;
-    } finally {
-      clearTimeout(t);
+  for (const url of endpoints) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), ms);
+      try {
+        const r = await fetch(url, {
+          method: 'POST',
+          signal: ctl.signal,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+        });
+        if (r.status === 429 && attempt === 0) {
+          await sleep(700);
+          continue;
+        }
+        if (!r.ok) throw new Error(`${method}: ${r.status}`);
+        const j = await r.json();
+        if (j.error) throw new Error(`${method}: ${j.error.message ?? 'error'}`);
+        if (needResult && (j.result == null)) throw new Error(`${method}: no record`);
+        rpcUsed = new URL(url).host;
+        return j.result;
+      } catch (e) {
+        last = e;
+        break;
+      } finally {
+        clearTimeout(t);
+      }
     }
   }
+  if (needResult && last instanceof Error && /no record/.test(last.message)) return null;
   throw last instanceof Error ? last : new Error(`${method} failed`);
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function deltas(tx: Json, mint: string) {
   const pre = new Map<string, number>();
@@ -122,25 +137,38 @@ export default async function handler(_req: VercelRequest, res: VercelResponse) 
       0,
     );
     const sigs: string[] = ledger.map((r: Json) => r.tx).filter(Boolean);
-    const statuses = sigs.length ? await rpc('getSignatureStatuses', [sigs, { searchTransactionHistory: true }]) : { value: [] };
     const sigStatus: Record<string, 'found' | 'missing'> = {};
     let found = 0;
     let finalized = 0;
-    sigs.forEach((s, i) => {
-      const v = statuses?.value?.[i];
-      if (v && !v.err) {
-        found++;
-        sigStatus[s] = 'found';
-        if (v.confirmationStatus === 'finalized') finalized++;
-      } else sigStatus[s] = 'missing';
-    });
+    let pending = [...sigs];
+    for (const ep of RPCS) {
+      if (!pending.length) break;
+      try {
+        const st = await rpc('getSignatureStatuses', [pending, { searchTransactionHistory: true }], { endpoints: [ep] });
+        const still: string[] = [];
+        pending.forEach((s, i) => {
+          const v = st?.value?.[i];
+          if (v && !v.err) {
+            found++;
+            sigStatus[s] = 'found';
+            if (v.confirmationStatus === 'finalized') finalized++;
+          } else still.push(s);
+        });
+        pending = still;
+      } catch {
+        /* try the next endpoint */
+      }
+    }
+    pending.forEach((s) => (sigStatus[s] = 'missing'));
 
     const toCheck = ledger.filter((r: Json) => r.dir === 'out' && r.tx && /buyback|^paid/i.test(r.what)).slice(0, 10);
     const outflows: Json[] = [];
     for (const r of toCheck) {
       try {
-        const tx = await rpc('getTransaction', [r.tx, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }]);
-        if (/^paid/i.test(r.what)) {
+        const tx = await rpc('getTransaction', [r.tx, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }], { needResult: true });
+        if (!tx) {
+          outflows.push({ tx: r.tx, kind: /^paid/i.test(r.what) ? 'payee' : 'buyback', ok: null, detail: 'Not checked: no public RPC returned this transaction' });
+        } else if (/^paid/i.test(r.what)) {
           const d = deltas(tx, USDC).filter((x) => x.owner !== address && x.delta > 0).sort((a, b) => b.delta - a.delta)[0];
           outflows.push({
             tx: r.tx,
@@ -166,7 +194,7 @@ export default async function handler(_req: VercelRequest, res: VercelResponse) 
       } catch (e) {
         outflows.push({ tx: r.tx, kind: /^paid/i.test(r.what) ? 'payee' : 'buyback', ok: null, detail: `Not checked: ${(e as Error).message}` });
       }
-      await sleep(120);
+      await sleep(250);
     }
 
     chain = {
