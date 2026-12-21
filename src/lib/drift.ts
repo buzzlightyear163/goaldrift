@@ -246,10 +246,11 @@ export function confidence(a: AgentModel): { level: 'High' | 'Medium' | 'Low' | 
   const balOk =
     a.chain.balanceSol != null && Math.abs(a.chain.balanceSol - a.held.sol) <= Math.max(0.05, a.held.sol * 0.01);
   const destBad = a.chain.outflows.filter((o) => o.ok === false).length;
+  const hops = a.chain.outflows.filter((o) => o.mode === 'transfer').length;
   if (ratio >= 0.95 && balOk && destBad === 0)
     return {
       level: 'High',
-      reason: `${s.found}/${s.checked} signatures found on mainnet, balance reconciles, every checked payment landed where declared.`,
+      reason: `${s.found}/${s.checked} signatures found on mainnet and the balance reconciles, so the ledger can be trusted.${hops ? ` ${hops} buyback payment${hops > 1 ? 's go' : ' goes'} to an unlisted wallet; see the finding.` : ' Every checked payment landed where declared.'}`,
     };
   return {
     level: 'Low',
