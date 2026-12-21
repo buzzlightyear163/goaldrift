@@ -11,7 +11,7 @@ const RPCS = [process.env.SOLANA_RPC, 'https://api.mainnet-beta.solana.com', 'ht
   Boolean,
 ) as string[];
 const TOKEN = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
-const TOKEN22 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PQnBsNz6nk2zoDQ';
+const TOKEN22 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
 
 async function get(url: string, ms = 8000): Promise<Json> {
   const ctl = new AbortController();
