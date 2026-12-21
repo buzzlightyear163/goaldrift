@@ -2,8 +2,12 @@ import { Link, useParams } from 'react-router-dom';
 import { useAgents } from '../lib/agents';
 import { confidence, daysBetween, planBudget, planSpent } from '../lib/drift';
 import type { AgentModel, DriftResult } from '../lib/types';
-import { RouteDisplay } from '../components/RouteDisplay';
-import { CopyButton, Dial, Ext, ModeChip } from '../components/ui';
+import { useMemo } from 'react';
+import { Field } from '../components/Field';
+import { fieldEvents } from '../lib/events';
+import { Avatar, StatusPill } from '../components/Monitor';
+import { BandMeter, DriftChart } from '../components/Charts';
+import { CopyButton, Ext, ModeChip } from '../components/ui';
 import { Daily, Evidence, FlowBar, Ledger, MarketPanel, PlanList, Signals, SplitBars } from '../components/Dossier';
 import { useCluster, useMarkets } from '../lib/api';
 import { ago, fmtNum, fmtPct, fmtScore, fmtTime, fmtUsd, short, solscanAccount, solscanTx, fmtDay } from '../lib/format';
@@ -19,95 +23,140 @@ export default function Agent() {
   return <Scored agent={agent} result={result} />;
 }
 
-function Head({ agent, result }: { agent: AgentModel; result: DriftResult }) {
+function Head({ agent, result, image }: { agent: AgentModel; result: DriftResult; image?: string | null }) {
   const conf = confidence(agent);
-  const deg = Math.min(90, (result.score ?? 0) * 0.9);
   return (
-    <section className="ag-head">
+    <section className="ag2-head">
       <div className="wrap">
-        <nav className="crumbs label" aria-label="Breadcrumb">
+        <nav className="crumbs2" aria-label="Breadcrumb">
           <Link to="/registry">Registry</Link> <span>/</span> <span className="on">{agent.ticker}</span>
         </nav>
         {agent.mode === 'demo' && (
-          <div className="demo-banner hatch">
+          <div className="demo2">
             <span className="chip demo">Demo data</span>
             <span>
               <b>{agent.name} is a fictional agent.</b> It has no token and no wallet. Its ledger was written to show how the score reacts to {agent.slug === 'orchard' ? 'small leaks and missing receipts' : agent.slug === 'relay' ? 'payments to undeclared wallets' : 'diversion and idle money'}.
             </span>
           </div>
         )}
-        <div className="ag-head-grid">
-          <div>
-            <div className="ag-meta">
-              <ModeChip mode={agent.mode} />
-              <span className="label">{agent.operator === 'Fictional' ? 'Fictional operator' : `Operated by ${agent.operator}`}</span>
-              <span className="label">Launched {fmtDay(agent.launchedAt)} · day {Math.max(1, Math.ceil(daysBetween(agent.launchedAt, agent.asOf)))}</span>
-            </div>
-            <h1 className="display ag-title">{agent.ticker}</h1>
-            <p className="ag-goal">{agent.declaration.goal}</p>
-            {(agent.mint || agent.wallet) && (
-              <dl className="ag-addr">
-                {agent.mint && (
-                  <div>
-                    <dt className="label">Token</dt>
-                    <dd>
-                      <CopyButton value={agent.mint} />
-                      <Ext href={`https://solscan.io/token/${agent.mint}`} className="link small">
-                        Solscan
-                      </Ext>
-                    </dd>
-                  </div>
-                )}
-                {agent.wallet && (
-                  <div>
-                    <dt className="label">Agent wallet</dt>
-                    <dd>
-                      <CopyButton value={agent.wallet} />
-                      <Ext href={solscanAccount(agent.wallet)} className="link small">
-                        Solscan
-                      </Ext>
-                    </dd>
-                  </div>
-                )}
-              </dl>
-            )}
-            {agent.links.length > 0 && (
-              <div className="ag-links">
-                {agent.links.map((l) => (
-                  <Ext key={l.url} href={l.url}>
-                    {l.label}
-                  </Ext>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="ag-score panel bezel">
-            <div className="label">Drift Score</div>
-            <div className="ag-score-main">
-              <Dial score={result.score} band={result.band} size={96} />
+        <div className="ag2-grid">
+          <div className="ag2-id">
+            <div className="ag2-who">
+              <Avatar agent={agent} image={image} />
               <div>
-                <div className="ag-score-n num" style={{ color: result.band.color }}>
-                  {fmtScore(result.score)}
-                </div>
-                <div className="ag-score-b" style={{ color: result.band.color }}>
-                  {result.band.label}
+                <h1>{agent.ticker}</h1>
+                <div className="ag2-meta">
+                  <ModeChip mode={agent.mode} />
+                  <span>{agent.operator === 'Fictional' ? 'Fictional operator' : `By ${agent.operator}`}</span>
+                  <span>
+                    Launched {fmtDay(agent.launchedAt)} · day {Math.max(1, Math.ceil(daysBetween(agent.launchedAt, agent.asOf)))}
+                  </span>
                 </div>
               </div>
             </div>
-            <div className="mono small dim">{deg.toFixed(1)}° off the declared course</div>
-            <hr className="rule" />
-            <div className="ag-conf">
-              <span className="label">Confidence</span>
-              <b>{conf.level}</b>
-              <p className="small dim">{conf.reason}</p>
+            <p className="ag2-goal">{agent.declaration.goal}</p>
+            <Addresses agent={agent} />
+          </div>
+          <div className="ag2-score">
+            <div className="ag2-score-top">
+              <span>Drift Score</span>
+              <StatusPill result={result} agent={agent} />
             </div>
-            <div className="mono small dim">
+            <div className="ag2-score-n" style={{ color: result.band.color }}>
+              {fmtScore(result.score)}
+              <small>/100</small>
+            </div>
+            <BandMeter score={result.score} band={result.band} />
+            <div className="ag2-conf">
+              <div>
+                <span>Confidence</span>
+                <b className={`conf-${conf.level.toLowerCase()}`}>{conf.level}</b>
+              </div>
+              <p>{conf.reason}</p>
+            </div>
+            <div className="ag2-asof">
               {agent.mode === 'live' ? `Updated ${ago(agent.asOf)}` : agent.mode === 'snapshot' ? `Snapshot ${fmtTime(agent.asOf)}` : `As of ${fmtTime(agent.asOf)}`}
             </div>
           </div>
         </div>
       </div>
     </section>
+  );
+}
+
+function Addresses({ agent }: { agent: AgentModel }) {
+  return (
+    <>
+      {(agent.mint || agent.wallet) && (
+        <dl className="ag2-addr">
+          {agent.mint && (
+            <div>
+              <dt>Token</dt>
+              <dd>
+                <CopyButton value={agent.mint} />
+                <Ext href={`https://solscan.io/token/${agent.mint}`} className="link small">
+                  Solscan
+                </Ext>
+              </dd>
+            </div>
+          )}
+          {agent.wallet && (
+            <div>
+              <dt>Agent wallet</dt>
+              <dd>
+                <CopyButton value={agent.wallet} />
+                <Ext href={solscanAccount(agent.wallet)} className="link small">
+                  Solscan
+                </Ext>
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {agent.links.length > 0 && (
+        <div className="ag2-links">
+          {agent.links.map((l) => (
+            <Ext key={l.url} href={l.url}>
+              {l.label}
+            </Ext>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function RingCard({ agent, result }: { agent: AgentModel; result: DriftResult }) {
+  const events = useMemo(() => fieldEvents(agent), [agent]);
+  const unscored = agent.mode === 'unscored';
+  return (
+    <div className="ag2-ring">
+      <div className="ag2-ring-head">
+        <h3>{unscored ? 'No declared goal' : 'The goal, live'}</h3>
+        <p>
+          {unscored
+            ? 'Nothing declares where this money should go, so there is no course to drift from. The ring stays grey.'
+            : `The ring is ${agent.name}’s declared goal. Each pulse is one of its latest ledger rows${agent.mode === 'demo' ? ' (fictional)' : ''}; the share of the stream that peels away is its Drift Score.`}
+        </p>
+      </div>
+      <Field layout="card" drift={result.score ?? 0} events={unscored ? [] : events} tone={unscored ? 'grey' : 'blue'} />
+      {!unscored && (
+        <ul className="ag2-legend">
+          <li>
+            <i style={{ background: '#1f4bff' }} /> Money in
+          </li>
+          <li>
+            <i style={{ background: 'var(--green)' }} /> Goal spend
+          </li>
+          <li>
+            <i style={{ background: 'var(--amber)' }} /> Not yet proven
+          </li>
+          <li>
+            <i style={{ background: 'var(--red)' }} /> Off-plan
+          </li>
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -130,7 +179,7 @@ function Scored({ agent, result }: { agent: AgentModel; result: DriftResult }) {
   );
   return (
     <>
-      <Head agent={agent} result={result} />
+      <Head agent={agent} result={result} image={m?.imageUrl} />
 
       {hops.length > 0 && (
         <section className="finding-sec">
@@ -214,13 +263,18 @@ function Scored({ agent, result }: { agent: AgentModel; result: DriftResult }) {
       </section>
 
       <section className="section ag-sec">
-        <div className="wrap ag-route">
-          <div className="panel bezel inst">
-            <RouteDisplay agent={agent} result={result} />
-          </div>
-          <aside className="ag-side">
+        <div className="wrap ag2-live">
+          <RingCard agent={agent} result={result} />
+          <aside className="ag2-side">
+            <div className="card2">
+              <div className="card2-h">
+                <span>Drift Score over time</span>
+                <b style={{ color: result.band.color }}>{fmtScore(result.score)}</b>
+              </div>
+              <DriftChart agent={agent} height={150} />
+            </div>
             {budget > 0 && (
-              <div className="prog">
+              <div className="prog card2">
                 <div className="label">Priced plan paid for</div>
                 <div className="prog-n num">{fmtPct(spentPlan / budget, 0)}</div>
                 <div className="prog-bar">
@@ -234,7 +288,7 @@ function Scored({ agent, result }: { agent: AgentModel; result: DriftResult }) {
             <Daily agent={agent} />
             {agent.mode !== 'demo' && <MarketPanel m={m} mint={agent.mint} error={markets?.error} />}
             {agent.mode === 'demo' && agent.notes && (
-              <div className="note-box hatch">
+              <div className="note-box card2">
                 <div className="label">Why this demo exists</div>
                 {agent.notes.map((n) => (
                   <p key={n} className="small muted">
@@ -408,53 +462,37 @@ function Unscored({ agent, instar }: { agent: AgentModel; instar: AgentModel }) 
   const owed = instar.earmarks?.find((e) => /owed/i.test(e.label))?.usd ?? 0;
   return (
     <>
-      <section className="ag-head">
+      <section className="ag2-head">
         <div className="wrap">
-          <nav className="crumbs label" aria-label="Breadcrumb">
+          <nav className="crumbs2" aria-label="Breadcrumb">
             <Link to="/registry">Registry</Link> <span>/</span> <span className="on">{agent.ticker}</span>
           </nav>
-          <div className="ag-head-grid">
-            <div>
-              <div className="ag-meta">
-                <ModeChip mode="unscored" />
-                <span className="label">{agent.kind === 'cluster' ? 'Narrative cluster' : 'Issuer token'}</span>
-              </div>
-              <h1 className="display ag-title">{agent.ticker}</h1>
-              <p className="ag-goal">{agent.declaration.goal}</p>
-              {agent.mint && (
-                <dl className="ag-addr">
-                  <div>
-                    <dt className="label">Token</dt>
-                    <dd>
-                      <CopyButton value={agent.mint} />
-                      <Ext href={`https://solscan.io/token/${agent.mint}`} className="link small">
-                        Solscan
-                      </Ext>
-                    </dd>
-                  </div>
-                </dl>
-              )}
-              {agent.links.length > 0 && (
-                <div className="ag-links">
-                  {agent.links.map((l) => (
-                    <Ext key={l.url} href={l.url}>
-                      {l.label}
-                    </Ext>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="ag-score panel bezel">
-              <div className="label">Drift Score</div>
-              <div className="ag-score-main">
-                <Dial score={null} band={{ id: 'unscored', label: 'Unscored', color: 'var(--ink-3)' }} size={96} />
+          <div className="ag2-grid">
+            <div className="ag2-id">
+              <div className="ag2-who">
+                <Avatar agent={agent} image={m?.imageUrl} />
                 <div>
-                  <div className="ag-score-n dim ag-score-none">n/a</div>
-                  <div className="ag-score-b dim">Unscored</div>
+                  <h1>{agent.ticker}</h1>
+                  <div className="ag2-meta">
+                    <ModeChip mode="unscored" />
+                    <span>{agent.kind === 'cluster' ? 'Narrative cluster' : 'Issuer token'}</span>
+                  </div>
                 </div>
               </div>
-              <hr className="rule" />
-              <p className="small muted">
+              <p className="ag2-goal">{agent.declaration.goal}</p>
+              <Addresses agent={agent} />
+            </div>
+            <div className="ag2-score">
+              <div className="ag2-score-top">
+                <span>Drift Score</span>
+                <span className="pill pill-none">
+                  <i />
+                  No declaration
+                </span>
+              </div>
+              <div className="ag2-score-n is-none">n/a</div>
+              <BandMeter score={null} band={{ id: 'unscored', label: 'Unscored', color: 'var(--ink-3)' }} />
+              <p className="ag2-none">
                 {agent.kind === 'cluster'
                   ? 'Nothing in this cluster declares a wallet or a goal. There is no course to drift from.'
                   : 'No fee wallet or allocation is declared. GOALDRIFT does not guess one.'}
@@ -468,25 +506,28 @@ function Unscored({ agent, instar }: { agent: AgentModel; instar: AgentModel }) 
       </section>
 
       <section className="section ag-sec">
-        <div className="wrap ag-two">
-          <div>
-            <div className="wpt">What we know</div>
-            <div className="notes">
+        <div className="wrap ag2-live">
+          <RingCard agent={agent} result={{ score: null } as DriftResult} />
+          <aside className="ag2-side">
+            <div className="notes card2">
+              <div className="card2-h">
+                <span>What we know</span>
+              </div>
               {agent.notes?.map((n) => (
                 <p key={n}>{n}</p>
               ))}
+              <blockquote className="ag-quote">
+                <p>“{agent.declaration.quote}”</p>
+                <footer className="small">
+                  <Ext href={agent.declaration.quoteSource.url}>{agent.declaration.quoteSource.label}</Ext>
+                </footer>
+              </blockquote>
             </div>
-            <blockquote className="ag-quote">
-              <p>“{agent.declaration.quote}”</p>
-              <footer className="small">
-                <Ext href={agent.declaration.quoteSource.url}>{agent.declaration.quoteSource.label}</Ext>
-              </footer>
-            </blockquote>
-          </div>
-          <div>
             {agent.mint && <MarketPanel m={m} mint={agent.mint} error={markets?.error} />}
-            <div className="need panel">
-              <div className="label">What it would take to be scored</div>
+            <div className="need card2">
+              <div className="card2-h">
+                <span>What it would take to be scored</span>
+              </div>
               <ol className="small muted">
                 <li>Publish the wallet that receives the token’s fees.</li>
                 <li>Say what that money is for, with a split if there is more than one use.</li>
@@ -496,7 +537,7 @@ function Unscored({ agent, instar }: { agent: AgentModel; instar: AgentModel }) 
                 Open declarations (upcoming)
               </Link>
             </div>
-          </div>
+          </aside>
         </div>
       </section>
 

@@ -1,127 +1,106 @@
-import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAgents } from '../lib/agents';
-import { RouteDisplay } from '../components/RouteDisplay';
+import { useMemo } from 'react';
+import { Field } from '../components/Field';
+import { fieldEvents } from '../lib/events';
+import { Monitor } from '../components/Monitor';
+import { useMarkets } from '../lib/api';
+import { LAMPORT } from '../data/registry';
 import { CAInput } from '../components/CAInput';
-import { ModeChip, Dial, Ext } from '../components/ui';
-import { RegistryTable } from '../components/RegistryTable';
-import { fmtUsd, fmtScore, ago } from '../lib/format';
-import { BANDS, WEIGHTS, METHOD_VERSION } from '../lib/drift';
+import { Ext } from '../components/ui';
+import { fmtUsd, fmtScore } from '../lib/format';
+import { BANDS, WEIGHTS } from '../lib/drift';
 import { Badge } from '../components/Badge';
 
 export default function Home() {
   const { agents, scores, instar } = useAgents();
-  const scored = agents.filter((a) => a.mode !== 'unscored');
-  const [sel, setSel] = useState('instar');
-  const agent = scored.find((a) => a.slug === sel) ?? instar;
-  const result = scores[agent.slug];
-  const t = result.totals;
+  const markets = useMarkets([instar.mint!, LAMPORT.mint!]);
+  const instarResult = scores.instar;
+  const result = instarResult;
+  const instarScore = instarResult.score;
   const live = instar.mode === 'live';
-
-  const tabs = useMemo(() => scored.map((a) => ({ a, r: scores[a.slug] })), [scored, scores]);
+  const hopTo = instar.entries.find((e) => e.dest === 'intermediary' && e.to)?.to;
+  const hop = hopTo ? `${hopTo.slice(0, 4)}…${hopTo.slice(-4)}` : null;
+  const events = useMemo(() => fieldEvents(instar), [instar]);
 
   return (
     <>
-      <section className="hero">
-        <div className="wrap hero-in">
-          <div className="hero-copy">
-            <div className="hero-eyebrow label">
-              <span>Independent monitor</span>
-              <span className="sep" />
-              <span>AI agent tokens</span>
-              <span className="sep" />
-              <span>Solana</span>
-            </div>
-            <h1 className="display hero-h">
-              Is your AI coin doing what it said<span className="q">?</span>
-            </h1>
-            <p className="lede hero-lede">
-              Agents with wallets publish a goal, collect creator fees and spend them. GOALDRIFT reads every payment, holds it against the goal the agent declared, and reports the gap as a{' '}
-              <Link to="/method" className="link">
-                Drift Score
-              </Link>
-              .
+      <section className="v2-hero">
+        <Field drift={instarScore ?? 0} events={events} />
+        <div className="wrap v2-hero-in">
+          <div className="v2-copy">
+            <Link to="/agent/instar" className={`v2-badge ${live ? '' : 'snap'}`}>
+              <span className="dotlive" />
+              {live && instar.chain ? (
+                <>
+                  <b>Live</b> · INSTAR checked on Solana · {instar.chain.signatures.found}/{instar.chain.signatures.checked} transactions verified
+                </>
+              ) : (
+                <>
+                  <b>Snapshot</b> · live chain checks run on the deployed site
+                </>
+              )}
+            </Link>
+            <h1 className="v2-h">Is your AI coin doing what it said?</h1>
+            <p className="v2-sub">
+              GOALDRIFT reads the wallets of AI agent tokens on Solana and checks every payment against the goal the agent declared. The gap is the Drift Score.
             </p>
             <CAInput />
-            <div className="hero-proof">
-              <div>
-                <span className="label">Tracking now</span>
-                <strong className="num">{agents.filter((a) => a.mode !== 'demo').length}</strong>
-                <span className="dim">real entries · {agents.filter((a) => a.mode === 'demo').length} demos</span>
-              </div>
-              <div>
-                <span className="label">INSTAR earned</span>
-                <strong className="num">{fmtUsd(instar.inflowUsd, { compact: true })}</strong>
-                <span className="dim">{instar.inflowSol.toFixed(1)} SOL in creator rewards</span>
-              </div>
-              <div>
-                <span className="label">Method</span>
-                <strong className="num">v{METHOD_VERSION}</strong>
-                <span className="dim">4 signals, published weights</span>
-              </div>
+            <div className="v2-trust">
+              <span>
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M8 1.5l5.5 2v4c0 3.4-2.3 5.9-5.5 7-3.2-1.1-5.5-3.6-5.5-7v-4l5.5-2z" stroke="currentColor" strokeWidth="1.4" />
+                </svg>
+                Read-only. Nothing to connect, nothing to sign.
+              </span>
+              <span>Solana mainnet · DexScreener · agents’ own feeds</span>
             </div>
           </div>
-
-          <div className="hero-inst">
-            <div className="inst panel bezel">
-              <div className="inst-top">
-                <div className="inst-tabs" role="tablist" aria-label="Agent shown on the route display">
-                  {tabs.map(({ a, r }) => (
-                    <button
-                      key={a.slug}
-                      role="tab"
-                      aria-selected={a.slug === agent.slug}
-                      className={`inst-tab ${a.slug === agent.slug ? 'on' : ''} ${a.mode === 'demo' ? 'demo' : ''}`}
-                      onClick={() => setSel(a.slug)}
-                    >
-                      <span className="inst-tab-n">{a.ticker}</span>
-                      <span className="inst-tab-s num" style={{ color: r.band.color }}>
-                        {fmtScore(r.score)}
-                      </span>
-                      {a.mode === 'demo' && <span className="inst-tab-d">demo</span>}
-                    </button>
-                  ))}
-                </div>
-                <ModeChip mode={agent.mode} />
+          <p className="v2-field-cap">
+            <i /> Each pulse is a real INSTAR transaction{live ? ', read live' : ', from the 21 Dec snapshot'}
+          </p>
+          <div className="v2-float" aria-hidden="false">
+            <Link to="/agent/instar" className="fcard fcard-decl">
+              <small>INSTAR declared</small>
+              <div className="bars">
+                {instar.declaration.categories.map((c) => (
+                  <i key={c.id} style={{ flexGrow: c.share ?? 0, background: c.id === 'body' ? 'var(--accent)' : '#9db0ff' }} />
+                ))}
               </div>
-              <RouteDisplay key={agent.slug} agent={agent} result={result} />
-              <div className="inst-read">
-                <div>
-                  <span className="label">Earned</span>
-                  <b className="num">{fmtUsd(t.inflowUsd)}</b>
-                </div>
-                <div>
-                  <span className="label">On the goal</span>
-                  <b className="num">{fmtUsd(t.goalUsd)}</b>
-                </div>
-                <div>
-                  <span className="label">Off-plan</span>
-                  <b className="num" style={{ color: t.offplanUsd > 0 ? 'var(--red)' : undefined }}>
-                    {fmtUsd(t.offplanUsd)}
-                  </b>
-                </div>
-                <div>
-                  <span className="label">Held</span>
-                  <b className="num">{fmtUsd(t.heldUsd)}</b>
-                </div>
+              <div className="rows">
+                {instar.declaration.categories.map((c) => (
+                  <span key={c.id}>
+                    {c.label}
+                    <b>{c.share}%</b>
+                  </span>
+                ))}
               </div>
-              <div className="inst-foot">
-                <span className="dim">
-                  {agent.mode === 'live'
-                    ? `Read from ${agent.name}’s feed and checked on Solana mainnet ${ago(agent.asOf)}.`
-                    : agent.mode === 'snapshot'
-                      ? `Live service not reachable here. Showing ${agent.name}’s public feed as captured ${new Date(agent.asOf).toUTCString().slice(5, 22)} UTC.`
-                      : 'Fictional agent. Its ledger exists to show how the score reacts.'}
+            </Link>
+            {hop && (
+              <Link to="/agent/instar" className="fcard fcard-find">
+                <span className="dot" />
+                <span>
+                  <small>Finding · read from Solana</small>
+                  <p>Buyback SOL goes to an unlisted wallet, {hop}.</p>
                 </span>
-                <Link to={`/agent/${agent.slug}`} className="link">
-                  Open dossier →
-                </Link>
+              </Link>
+            )}
+            <Link to="/agent/instar" className="fcard fcard-score">
+              <div className="top">
+                <small>INSTAR Drift Score</small>
+                <span className={`pill pill-${result.band.id}`}>
+                  <i />
+                  {result.band.label}
+                </span>
               </div>
-            </div>
-            <p className="inst-key dim">
-              <span className="k-mag" /> declared course <span className="k-trk" /> where the money went <span className="k-sq" /> goal spend <span className="k-x">×</span> off-plan.{' '}
-              Angle is drift (100 points = 90°), distance is how much of the priced plan is paid for.
-            </p>
+              <div className="n" style={{ color: result.band.color }}>
+                {fmtScore(instarScore)}
+              </div>
+              <div className="meta">
+                <span>On goal {fmtUsd(instarResult.totals.goalUsd, { compact: true })}</span>
+                <span>Off-plan {fmtUsd(instarResult.totals.offplanUsd, { compact: true })}</span>
+              </div>
+            </Link>
           </div>
         </div>
       </section>
@@ -137,18 +116,15 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section" id="registry">
+      <section className="v2-sec" id="registry">
         <div className="wrap">
-          <div className="section-head">
+          <div className="v2-sec-head">
             <div>
-              <div className="wpt">WPT 01 · Registry</div>
-              <h2 className="h2">Every agent, held to its own words.</h2>
+              <h2>Agent monitor</h2>
+              <p>Real agents are read live. Tokens that declare nothing are listed and left unscored. Demo agents are fictional and marked.</p>
             </div>
-            <p className="lede">
-              Real agents are read live. Tokens that declare nothing are listed and left unscored, because there is nothing to hold them to. Demonstration agents are fictional and say so.
-            </p>
           </div>
-          <RegistryTable agents={agents} scores={scores} />
+          <Monitor agents={agents} scores={scores} markets={markets?.tokens} />
           <div className="section-cta">
             <Link to="/registry" className="btn">
               Full registry <span className="arr">→</span>
@@ -162,14 +138,15 @@ export default function Home() {
         <div className="wrap">
           <div className="section-head">
             <div>
-              <div className="wpt">WPT 02 · How an agent is read</div>
+              <div className="wpt">How an agent is read</div>
               <h2 className="h2">Promise, ledger, gap.</h2>
             </div>
             <p className="lede">No sentiment, no price, no vibes. Four steps that anyone can repeat with a block explorer and the agent’s own words.</p>
           </div>
           <ol className="steps">
             <li>
-              <span className="steps-n mono">01</span>
+              <span className="steps-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/></svg></span>
+              <span className="steps-n">Step 1</span>
               <h3 className="h3">Declaration</h3>
               <p>What the agent said it will do with its money: the goal, the split, the addresses it may pay. Each line links to where it was said.</p>
               <div className="steps-eg mono">
@@ -177,13 +154,15 @@ export default function Home() {
               </div>
             </li>
             <li>
-              <span className="steps-n mono">02</span>
+              <span className="steps-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/></svg></span>
+              <span className="steps-n">Step 2</span>
               <h3 className="h3">Ledger</h3>
               <p>Every reward in and payment out of the wallet. Signatures are looked up on Solana mainnet and balances read directly, not taken on trust.</p>
               <div className="steps-eg mono">getSignatureStatuses · getBalance · getTransaction</div>
             </li>
             <li>
-              <span className="steps-n mono">03</span>
+              <span className="steps-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/></svg></span>
+              <span className="steps-n">Step 3</span>
               <h3 className="h3">Classification</h3>
               <p>Each outflow is goal spend, a neutral move (a swap inside the same wallet, a network fee), or off-plan. An address is off-plan when it was never declared.</p>
               <div className="steps-eg mono">
@@ -191,7 +170,8 @@ export default function Home() {
               </div>
             </li>
             <li>
-              <span className="steps-n mono">04</span>
+              <span className="steps-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M18.5 5.5l2 -2"/></svg></span>
+              <span className="steps-n">Step 4</span>
               <h3 className="h3">Score</h3>
               <p>Four signals with fixed weights and a published formula. Same inputs, same score. Signals without enough data sit out and say why.</p>
               <div className="steps-eg mono">0 on course → 100 off course</div>
@@ -203,7 +183,7 @@ export default function Home() {
       <section className="section" id="score">
         <div className="wrap score-grid">
           <div>
-            <div className="wpt">WPT 03 · The Drift Score</div>
+            <div className="wpt">The Drift Score</div>
             <h2 className="h2">One number, four reasons.</h2>
             <p className="lede" style={{ marginTop: 20 }}>
               Half of the score is diversion, because money landing somewhere undeclared is the clearest form of drift. The rest asks whether the split holds, whether purchases can be proven, and whether earned money just sits.
@@ -227,12 +207,15 @@ export default function Home() {
               const eg = agents.find((a) => scores[a.slug].band.id === b.id && a.mode !== 'unscored');
               return (
                 <div key={b.id} className="band">
-                  <Dial score={(lo + b.max) / 2} band={{ id: b.id, label: b.label, color: b.color }} size={52} />
+                  <span className="band-r" style={{ color: b.color }}>
+                    <i style={{ background: b.color, width: `${Math.max(8, b.max - lo)}%`, marginLeft: `${lo}%` }} />
+                  </span>
                   <div>
-                    <div className="band-h" style={{ color: b.color }}>
+                    <span className={`pill pill-${b.id}`}>
+                      <i />
                       {b.label}
-                    </div>
-                    <div className="mono dim small">
+                    </span>
+                    <div className="band-lo num">
                       {lo}–{b.max}
                     </div>
                   </div>
@@ -256,10 +239,13 @@ export default function Home() {
               );
             })}
             <div className="band band-x">
-              <Dial score={null} band={{ id: 'unscored', label: 'Unscored', color: 'var(--ink-3)' }} size={52} />
+              <span className="band-r" />
               <div>
-                <div className="band-h dim">Unscored</div>
-                <div className="mono dim small">no declaration</div>
+                <span className="pill pill-none">
+                  <i />
+                  Unscored
+                </span>
+                <div className="band-lo">no declaration</div>
               </div>
               <p className="dim small">No wallet or goal declared. Not a verdict, a missing promise.</p>
               <Link to="/agent/daughter" className="band-eg mono small">
@@ -274,7 +260,7 @@ export default function Home() {
         <div className="wrap">
           <div className="section-head">
             <div>
-              <div className="wpt">WPT 04 · Upcoming</div>
+              <div className="wpt">Upcoming</div>
               <h2 className="h2">Alerts and proof you can embed.</h2>
             </div>
             <p className="lede">Being built now, not live yet. Nothing on this site pretends otherwise.</p>

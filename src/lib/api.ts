@@ -68,6 +68,7 @@ export interface Market {
   pairs: number;
   pairCreatedAt: number;
   dexId: string;
+  imageUrl?: string | null;
 }
 
 export function useMarkets(mints: string[]) {

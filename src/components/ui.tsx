@@ -94,13 +94,23 @@ export function Dial({ score, band, size = 44 }: { score: number | null; band: B
   );
 }
 
+/** Score as a small ring: the filled share is the score, coloured by band. */
 export function ScoreBlock({ score, band, size = 'md' }: { score: number | null; band: Band; size?: 'sm' | 'md' | 'lg' }) {
+  const px = size === 'lg' ? 64 : size === 'md' ? 44 : 34;
+  const r = 15;
+  const c = 2 * Math.PI * r;
+  const v = score == null ? 0 : Math.max(0, Math.min(100, score));
   return (
-    <span className={`scoreblock ${size}`}>
-      <Dial score={score} band={band} size={size === 'lg' ? 64 : size === 'md' ? 44 : 34} />
-      <span className="scoreblock-num" style={{ color: score == null ? 'var(--ink-3)' : band.color }}>
-        {score == null ? '—' : fmtScore(score)}
-      </span>
+    <span className={`sblock sblock-${size}`}>
+      <svg width={px} height={px} viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r={r} fill="none" stroke="var(--bg-3)" strokeWidth="4" />
+        {score != null && (
+          <circle cx="18" cy="18" r={r} fill="none" stroke={band.color} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(v / 100) * c} ${c}`} transform="rotate(-90 18 18)" />
+        )}
+      </svg>
+      <b className="num" style={{ color: score == null ? 'var(--ink-3)' : band.color }}>
+        {fmtScore(score)}
+      </b>
     </span>
   );
 }

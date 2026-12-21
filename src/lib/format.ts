@@ -20,7 +20,7 @@ export const fmtPct = (x: number | null | undefined, d = 1) => (x == null || !is
 
 export const short = (a?: string, n = 4) => (a ? `${a.slice(0, n)}…${a.slice(-n)}` : '—');
 
-export const fmtScore = (s: number | null) => (s == null ? '—' : String(Math.round(s)).padStart(2, '0'));
+export const fmtScore = (s: number | null) => (s == null ? '—' : String(Math.round(s)));
 
 export function fmtTime(iso: string) {
   const d = new Date(iso);

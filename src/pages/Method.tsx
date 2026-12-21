@@ -195,7 +195,7 @@ weights  diversion ${WEIGHTS.diversion} · allocation ${WEIGHTS.allocation} · e
               ))}
             </div>
             <p>
-              On the dial, one point is 0.9°: an agent at 100 is moving at right angles to its goal, spending without getting any closer. The dial is a picture of the number, not a second measurement.
+              On the goal ring, the share of the incoming stream that peels away red is the score itself: at 20, twenty particles in every hundred drift off. The ring and the meter are pictures of the number, not second measurements.
             </p>
 
             <h2 id="confidence" className="h2s">Confidence</h2>
@@ -286,7 +286,7 @@ function Calculator() {
           <div style={{ color: band.color }} className="h3">
             {band.label}
           </div>
-          <div className="mono small dim">{score == null ? 'every signal sits out' : `${fmtNum(score, 1)} → ${fmtScore(score)} · ${(Math.min(90, score * 0.9)).toFixed(1)}°`}</div>
+          <div className="mono small dim">{score == null ? 'every signal sits out' : `${fmtNum(score, 1)} rounds to ${fmtScore(score)}`}</div>
         </div>
       </div>
     </div>

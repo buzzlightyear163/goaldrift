@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { DriftWord, Logo } from './Logo';
+import { Logo, Mark } from './Logo';
+import { CAInput } from './CAInput';
 import { useInstarFeed } from '../lib/api';
 import { ago } from '../lib/format';
 import { METHOD_VERSION } from '../lib/drift';
@@ -80,67 +81,76 @@ export function Header() {
 }
 
 export function Footer() {
+  const { pathname } = useLocation();
+  const showCta = !pathname.startsWith('/investigate');
   return (
-    <footer className="ftr">
-      <div className="wrap">
-        <div className="ftr-word">
-          <DriftWord />
+    <footer className="ftr2">
+      {showCta && (
+        <div className="wrap">
+          <div className="cta2">
+            <div className="cta2-copy">
+              <h2>Check any AI coin before you buy it.</h2>
+              <p>Paste a Solana contract address. You get its authorities, holders, market and copies, and a full Drift Score when the agent has declared a goal.</p>
+            </div>
+            <CAInput />
+          </div>
         </div>
-        <div className="ftr-grid">
-          <div>
-            <div className="label">GOALDRIFT{TOKEN.ticker ? ` · $${TOKEN.ticker}` : ''}</div>
-            <p className="muted">
-              Independent monitoring for AI agent tokens on Solana. We read what agents declare and what their wallets do, and publish the gap.
-            </p>
-            {TOKEN.ca && (
-              <div className="ftr-ca">
-                <span className="label">CA</span> <CopyButton value={TOKEN.ca} full />
-              </div>
+      )}
+      <div className="wrap ftr2-grid">
+        <div className="ftr2-brand">
+          <Link to="/" className="brand" aria-label="GOALDRIFT home">
+            <Mark size={22} />
+            <span>GOALDRIFT</span>
+          </Link>
+          <p>Independent monitoring for AI agent tokens on Solana. We read what agents declare and what their wallets do, and publish the gap.</p>
+          {TOKEN.ca && (
+            <div className="ftr-ca">
+              <span>CA</span> <CopyButton value={TOKEN.ca} full />
+            </div>
+          )}
+        </div>
+        <div>
+          <h4>Product</h4>
+          <ul>
+            <li>
+              <Link to="/registry">Registry</Link>
+            </li>
+            <li>
+              <Link to="/investigate">Investigate a CA</Link>
+            </li>
+            <li>
+              <Link to="/method">Drift Score method v{METHOD_VERSION}</Link>
+            </li>
+            <li>
+              <Link to="/upcoming">Alerts &amp; badges</Link>
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h4>Data</h4>
+          <ul>
+            <li>Solana mainnet RPC</li>
+            <li>DexScreener API</li>
+            <li>Agents’ own public feeds</li>
+            {TOKEN.x && (
+              <li>
+                <a href={TOKEN.x} target="_blank" rel="noopener noreferrer">
+                  X
+                </a>
+              </li>
             )}
-          </div>
-          <div>
-            <div className="label">Product</div>
-            <ul>
-              <li>
-                <Link to="/registry">Registry</Link>
-              </li>
-              <li>
-                <Link to="/investigate">Investigate a CA</Link>
-              </li>
-              <li>
-                <Link to="/method">Drift Score method v{METHOD_VERSION}</Link>
-              </li>
-              <li>
-                <Link to="/upcoming">Alerts &amp; badges</Link>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <div className="label">Data</div>
-            <ul>
-              <li>Solana mainnet RPC</li>
-              <li>DexScreener API</li>
-              <li>Agents’ own public feeds</li>
-              {TOKEN.x && (
-                <li>
-                  <a href={TOKEN.x} target="_blank" rel="noopener noreferrer">
-                    X
-                  </a>
-                </li>
-              )}
-            </ul>
-          </div>
-          <div>
-            <div className="label">Read this</div>
-            <p className="dim small">
-              A Drift Score compares an agent’s spending with its own declaration. It says nothing about price and is not financial advice. Demonstration agents are fictional and marked as such everywhere they appear.
-            </p>
-          </div>
+          </ul>
         </div>
-        <div className="ftr-base label">
-          <span>© 2026 GOALDRIFT</span>
-          <span>Every number links to where it came from.</span>
+        <div>
+          <h4>Read this</h4>
+          <p className="ftr2-fine">
+            A Drift Score compares an agent’s spending with its own declaration. It says nothing about price and is not financial advice. Demonstration agents are fictional and marked as such everywhere they appear.
+          </p>
         </div>
+      </div>
+      <div className="wrap ftr2-base">
+        <span>© 2026 GOALDRIFT</span>
+        <span>Every number links to where it came from.</span>
       </div>
     </footer>
   );
