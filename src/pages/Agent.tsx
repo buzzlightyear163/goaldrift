@@ -116,9 +116,43 @@ function Scored({ agent, result }: { agent: AgentModel; result: DriftResult }) {
   const m = agent.mint ? markets?.tokens?.[agent.mint] : undefined;
   const budget = planBudget(agent);
   const spentPlan = planSpent(agent.entries, agent);
+  const hops = Object.values(
+    agent.entries
+      .filter((e) => e.dest === 'intermediary' && e.to)
+      .reduce<Record<string, { to: string; n: number; sol: number; usd: number; label: string }>>((acc, e) => {
+        const k = e.to as string;
+        acc[k] = acc[k] ?? { to: k, n: 0, sol: 0, usd: 0, label: e.label };
+        acc[k].n++;
+        acc[k].sol += e.amount;
+        acc[k].usd += e.usd;
+        return acc;
+      }, {}),
+  );
   return (
     <>
       <Head agent={agent} result={result} />
+
+      {hops.length > 0 && (
+        <section className="finding-sec">
+          <div className="wrap">
+            {hops.map((h) => (
+              <div key={h.to} className="finding panel">
+                <div className="finding-k">
+                  <span className="chip snapshot">Finding</span>
+                  <span className="label">Read from Solana mainnet</span>
+                </div>
+                <div className="finding-b">
+                  <h2 className="h3">The “{h.label}” payments go to a wallet that is not on the payee list.</h2>
+                  <p className="muted">
+                    {agent.name} labels {h.n} checked payment{h.n > 1 ? 's' : ''} as its {h.label} ({fmtNum(h.sol, 2)} SOL, {fmtUsd(h.usd)}). On chain, each is a plain SOL transfer to{' '}
+                    <Ext href={solscanAccount(h.to)}>{short(h.to, 6)}</Ext>. No LAMPORT is bought in those transactions; any buying happens from that wallet, which GOALDRIFT does not follow yet. Until each transfer is matched to a buy, these payments count against Evidence. They are not counted as diversion, because the agent names their purpose.
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="section ag-sec">
         <div className="wrap ag-two">
@@ -154,6 +188,17 @@ function Scored({ agent, result }: { agent: AgentModel; result: DriftResult }) {
                 </li>
               ))}
             </ul>
+            {hops.length > 0 && (
+              <div className="seen">
+                <div className="label">Seen on chain, not declared</div>
+                {hops.map((h) => (
+                  <div key={h.to} className="seen-row">
+                    <CopyButton value={h.to} />
+                    <span className="small muted">receives the {h.label} SOL</span>
+                  </div>
+                ))}
+              </div>
+            )}
             {agent.declaration.sources.length > 0 && (
               <div className="srcs">
                 <div className="label">Where this was declared</div>
@@ -298,7 +343,9 @@ function Reconcile({ agent }: { agent: AgentModel }) {
               <ul>
                 {c.outflows.map((o) => (
                   <li key={o.tx}>
-                    <span className={o.ok === true ? 'green' : o.ok === false ? 'red' : 'dim'}>{o.ok === true ? '✓' : o.ok === false ? '✕' : '?'}</span>
+                    <span className={o.ok === true ? 'green' : o.ok === false ? 'red' : o.mode === 'transfer' ? 'amber' : 'dim'}>
+                      {o.ok === true ? '✓' : o.ok === false ? '✕' : o.mode === 'transfer' ? '→' : '?'}
+                    </span>
                     <span className="mono small">{o.kind === 'payee' ? 'Card top-up' : '$LAMPORT buyback'}</span>
                     <span className="small muted">{o.detail}</span>
                     <Ext href={solscanTx(o.tx)}>{short(o.tx, 4)}</Ext>

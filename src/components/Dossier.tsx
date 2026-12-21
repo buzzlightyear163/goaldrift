@@ -312,6 +312,12 @@ export function Ledger({ agent }: { agent: AgentModel }) {
 function Check({ e }: { e: Entry }) {
   if (e.dest === 'mismatch') return <span className="red">✕ {e.cls === 'offplan' ? 'undeclared' : 'wrong payee'}</span>;
   if (e.dest === 'match') return <span className="green">✓ destination</span>;
+  if (e.dest === 'intermediary')
+    return (
+      <span className="amber" title={e.to}>
+        → {e.to ? `${e.to.slice(0, 4)}…${e.to.slice(-4)}` : 'other wallet'} · unlisted
+      </span>
+    );
   if (e.sig === 'found') return <span className="green">✓ on chain</span>;
   if (e.sig === 'missing') return <span className="red">✕ not found</span>;
   return <span className="dim">not checked</span>;

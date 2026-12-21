@@ -40,12 +40,14 @@ export interface Entry {
   /** Signature status on Solana mainnet. */
   sig: 'found' | 'missing' | 'unchecked';
   /** Destination check against the declared payees / target. */
-  dest: 'match' | 'mismatch' | 'unchecked' | 'n/a';
+  dest: 'match' | 'mismatch' | 'intermediary' | 'unchecked' | 'n/a';
   destNote?: string;
   /** Evidenced USD for goal spends. */
   evidencedUsd?: number;
   evidenceNote?: string;
   counterparty?: string;
+  /** Address the money actually landed at, when read from the chain. */
+  to?: string;
 }
 
 export interface Order {
@@ -69,7 +71,7 @@ export interface ChainCheck {
   balanceSol: number | null;
   usdc: number | null;
   signatures: { checked: number; found: number; finalized: number };
-  outflows: { tx: string; kind: string; ok: boolean | null; detail: string }[];
+  outflows: { tx: string; kind: string; ok: boolean | null; detail: string; mode?: 'swap' | 'transfer'; to?: string | null; sol?: number }[];
 }
 
 export interface Declaration {

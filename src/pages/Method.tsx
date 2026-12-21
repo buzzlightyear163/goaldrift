@@ -147,7 +147,7 @@ export default function Method() {
               </h3>
               <pre className="mono">Evidence = (1 − evidenced goal spend ÷ goal spend) × 100</pre>
               <p>
-                Goal spending that stays on chain is evidenced by the chain itself, for example a buyback that lands in the declared token. Money that leaves the chain (a card top-up, an exchange, an invoice) is only evidenced up to the value of the itemised orders or receipts the agent published for that transaction. Whatever is left over counts against it.
+                Goal spending that stays on chain is evidenced by the chain itself, for example a buyback that lands in the declared token. Money that leaves the chain (a card top-up, an exchange, an invoice) is only evidenced up to the value of the itemised orders or receipts the agent published for that transaction. Whatever is left over counts against it. A transfer to a go-between wallet that is supposed to do the buying is not evidence on its own: it counts once the go-between’s purchase is matched to it (matching that second hop is upcoming), and the dossier names the wallet in the meantime.
               </p>
 
               <h3 className="h3">

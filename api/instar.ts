@@ -88,6 +88,7 @@ const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 export default async function handler(_req: VercelRequest, res: VercelResponse) {
   const errors: string[] = [];
   let feed: Json;
+  const ratePromise = get('https://api.coinbase.com/v2/prices/SOL-USD/spot', 4000).catch(() => null);
   try {
     feed = await get(FEED, 9000);
   } catch (e) {
@@ -116,85 +117,115 @@ export default async function handler(_req: VercelRequest, res: VercelResponse) 
     status: x.status,
   }));
 
-  let rate: number | null = null;
-  try {
-    const cb = await get('https://api.coinbase.com/v2/prices/SOL-USD/spot', 4000);
-    rate = Number(cb?.data?.amount) || null;
-  } catch {
-    if (w.body_usd != null && w.body_sol && w.usdc != null) rate = (w.body_usd - w.usdc) / w.body_sol;
-  }
+  const cb = await ratePromise;
+  let rate: number | null = Number(cb?.data?.amount) || null;
+  if (!rate && w.body_usd != null && w.body_sol && w.usdc != null) rate = (w.body_usd - w.usdc) / w.body_sol;
 
   // Independent checks against mainnet.
   let chain: Json = null;
   try {
     const address = w.address ?? WALLET;
-    const [bal, tokens] = await Promise.all([
+    const sigs: string[] = ledger.map((r: Json) => r.tx).filter(Boolean);
+    const [bal, tokens, ...histories] = await Promise.all([
       rpc('getBalance', [address, { commitment: 'confirmed' }]),
       rpc('getTokenAccountsByOwner', [address, { mint: USDC }, { encoding: 'jsonParsed', commitment: 'confirmed' }]),
+      ...RPCS.map((ep) => rpc('getSignaturesForAddress', [address, { limit: 1000 }], { endpoints: [ep] }).catch(() => [])),
     ]);
     const usdc = (tokens?.value ?? []).reduce(
       (s: number, a: Json) => s + Number(a?.account?.data?.parsed?.info?.tokenAmount?.uiAmount ?? 0),
       0,
     );
-    const sigs: string[] = ledger.map((r: Json) => r.tx).filter(Boolean);
+
+    // Signatures: first the wallet's own history (proves each one touched this wallet), then a status lookup for the rest.
     const sigStatus: Record<string, 'found' | 'missing'> = {};
-    let found = 0;
-    let finalized = 0;
-    let pending = [...sigs];
-    for (const ep of RPCS) {
-      if (!pending.length) break;
-      try {
-        const st = await rpc('getSignatureStatuses', [pending, { searchTransactionHistory: true }], { endpoints: [ep] });
-        const still: string[] = [];
-        pending.forEach((s, i) => {
-          const v = st?.value?.[i];
-          if (v && !v.err) {
-            found++;
-            sigStatus[s] = 'found';
-            if (v.confirmationStatus === 'finalized') finalized++;
-          } else still.push(s);
-        });
-        pending = still;
-      } catch {
-        /* try the next endpoint */
+    const fin = new Set<string>();
+    const seen = new Set<string>();
+    for (const h of histories as Json[][]) {
+      for (const x of Array.isArray(h) ? h : []) {
+        if (x?.err) continue;
+        seen.add(x.signature);
+        if (x.confirmationStatus === 'finalized') fin.add(x.signature);
       }
     }
-    pending.forEach((s) => (sigStatus[s] = 'missing'));
+    let pending = sigs.filter((x) => !seen.has(x));
+    for (const ep of RPCS) {
+      if (!pending.length) break;
+      const still: string[] = [];
+      for (let i = 0; i < pending.length; i += 50) {
+        const chunk = pending.slice(i, i + 50);
+        try {
+          const st = await rpc('getSignatureStatuses', [chunk, { searchTransactionHistory: true }], { endpoints: [ep] });
+          chunk.forEach((x, j) => {
+            const v = st?.value?.[j];
+            if (v && !v.err) {
+              seen.add(x);
+              if (v.confirmationStatus === 'finalized') fin.add(x);
+            } else still.push(x);
+          });
+        } catch {
+          still.push(...chunk);
+        }
+      }
+      pending = still;
+    }
+    let found = 0;
+    let finalized = 0;
+    for (const x of sigs) {
+      if (seen.has(x)) {
+        sigStatus[x] = 'found';
+        found++;
+        if (fin.has(x)) finalized++;
+      } else sigStatus[x] = 'missing';
+    }
 
-    const toCheck = ledger.filter((r: Json) => r.dir === 'out' && r.tx && /buyback|^paid/i.test(r.what)).slice(0, 10);
-    const outflows: Json[] = [];
-    for (const r of toCheck) {
+    // Open the most recent payments and buybacks to see where the money landed.
+    const toCheck = ledger.filter((r: Json) => r.dir === 'out' && r.tx && /buyback|^paid/i.test(r.what)).slice(0, 12);
+    const checkOne = async (r: Json): Promise<Json> => {
+      const kind = /^paid/i.test(r.what) ? 'payee' : 'buyback';
       try {
         const tx = await rpc('getTransaction', [r.tx, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }], { needResult: true });
-        if (!tx) {
-          outflows.push({ tx: r.tx, kind: /^paid/i.test(r.what) ? 'payee' : 'buyback', ok: null, detail: 'Not checked: no public RPC returned this transaction' });
-        } else if (/^paid/i.test(r.what)) {
+        if (!tx) return { tx: r.tx, kind, ok: null, detail: 'Not checked: no public RPC returned this transaction' };
+        if (kind === 'payee') {
           const d = deltas(tx, USDC).filter((x) => x.owner !== address && x.delta > 0).sort((a, b) => b.delta - a.delta)[0];
-          outflows.push({
+          return {
             tx: r.tx,
-            kind: 'payee',
+            kind,
             ok: d ? d.owner === CARD || (w.payees ?? []).some((p: Json) => p.address === d.owner) : null,
+            to: d?.owner ?? null,
             detail: d ? `${d.delta.toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC landed at ${short(d.owner)}` : 'No USDC transfer found in this transaction',
-          });
-        } else {
-          const d = deltas(tx, LAMPORT);
-          const mine = d.find((x) => x.owner === address);
-          const any = d.some((x) => x.delta > 0);
-          outflows.push({
-            tx: r.tx,
-            kind: 'buyback',
-            ok: d.length ? any : false,
-            detail: mine && mine.delta > 0
-              ? `+${Math.round(mine.delta).toLocaleString('en-US')} LAMPORT into the agent wallet`
-              : any
-                ? 'LAMPORT bought in this transaction'
-                : 'No LAMPORT moved in this transaction',
-          });
+          };
         }
+        const mine = deltas(tx, LAMPORT).find((x) => x.owner === address);
+        if (mine && mine.delta > 0) {
+          return { tx: r.tx, kind, mode: 'swap', ok: true, detail: `+${Math.round(mine.delta).toLocaleString('en-US')} LAMPORT into the agent wallet` };
+        }
+        const keys: string[] = (tx.transaction?.message?.accountKeys ?? []).map((k: Json) => (typeof k === 'string' ? k : k.pubkey));
+        const pre: number[] = tx.meta?.preBalances ?? [];
+        const post: number[] = tx.meta?.postBalances ?? [];
+        const got = keys
+          .map((k, i) => ({ k, d: ((post[i] ?? 0) - (pre[i] ?? 0)) / 1e9 }))
+          .filter((x) => x.k !== address && x.d > 0.0001)
+          .sort((a, b) => b.d - a.d)[0];
+        if (got) {
+          return {
+            tx: r.tx,
+            kind,
+            mode: 'transfer',
+            ok: null,
+            to: got.k,
+            sol: got.d,
+            detail: `${got.d.toLocaleString('en-US', { maximumFractionDigits: 3 })} SOL sent to ${short(got.k)}. No LAMPORT was bought in this transaction.`,
+          };
+        }
+        return { tx: r.tx, kind, ok: false, detail: 'Neither LAMPORT nor SOL to another wallet moved in this transaction' };
       } catch (e) {
-        outflows.push({ tx: r.tx, kind: /^paid/i.test(r.what) ? 'payee' : 'buyback', ok: null, detail: `Not checked: ${(e as Error).message}` });
+        return { tx: r.tx, kind, ok: null, detail: `Not checked: ${(e as Error).message}` };
       }
-      await sleep(250);
+    };
+    const outflows: Json[] = [];
+    for (let i = 0; i < toCheck.length; i += 3) {
+      outflows.push(...(await Promise.all(toCheck.slice(i, i + 3).map(checkOne))));
+      if (i + 3 < toCheck.length) await sleep(200);
     }
 
     chain = {

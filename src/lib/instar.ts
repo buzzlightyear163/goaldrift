@@ -76,14 +76,33 @@ export function instarModel(feed: InstarFeed): AgentModel {
     const dest: Entry['dest'] = chainOut ? (chainOut.ok === true ? 'match' : chainOut.ok === false ? 'mismatch' : 'unchecked') : 'unchecked';
 
     if (/buyback/i.test(r.what)) {
+      const declaredTo = chainOut?.to ? payees.some((p) => p.address === chainOut.to) : false;
+      if (chainOut?.mode === 'swap' && chainOut.ok) {
+        return { ...base, cls: 'goal', category: 'buyback', dest: 'match', destNote: chainOut.detail, evidencedUsd: base.usd, evidenceNote: 'Bought $LAMPORT in this transaction, confirmed on chain' };
+      }
+      if (chainOut?.mode === 'transfer' && chainOut.to) {
+        return {
+          ...base,
+          cls: 'goal',
+          category: 'buyback',
+          dest: declaredTo ? 'match' : 'intermediary',
+          to: chainOut.to,
+          destNote: chainOut.detail,
+          evidencedUsd: 0,
+          evidenceNote: `SOL sent to ${chainOut.to.slice(0, 4)}…${chainOut.to.slice(-4)}${declaredTo ? '' : ', a wallet not on the payee list'}. The LAMPORT buy happens from there and is not matched yet.`,
+        };
+      }
+      if (dest === 'mismatch') {
+        return { ...base, cls: 'offplan', category: undefined, dest, destNote: chainOut?.detail ?? 'Did not land where declared', evidencedUsd: 0 };
+      }
       return {
         ...base,
-        cls: dest === 'mismatch' ? 'offplan' : 'goal',
+        cls: 'goal',
         category: 'buyback',
-        dest,
-        destNote: chainOut?.detail ?? 'Target: $LAMPORT',
-        evidencedUsd: dest === 'mismatch' ? 0 : base.usd,
-        evidenceNote: dest === 'match' ? 'Swap into $LAMPORT confirmed on chain' : 'On-chain signature published by the agent',
+        dest: 'unchecked',
+        destNote: 'Target: $LAMPORT',
+        evidencedUsd: 0,
+        evidenceNote: 'Not checked on chain in this view, so not counted as evidenced',
       };
     }
     const paid = r.what.match(/^Paid:\s*(.+?),\s*([\d.,]+)\s*(USDC|SOL)/i);
