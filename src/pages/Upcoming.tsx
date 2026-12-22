@@ -114,7 +114,7 @@ export default function Upcoming() {
             <p className="muted">
               {TOKEN.feeWallet
                 ? 'GOALDRIFT’s own fee wallet is declared and will be scored by the same method as every agent here.'
-                : `$${TOKEN.ticker}’s creator-fee wallet and its split will be declared at launch and scored by the same method as every agent here. A monitor that exempts itself is not a monitor.`}
+                : `$${TOKEN.ticker} is the monitor’s own token, not an agent, and it has no declared goal today. If it declares a fee wallet and a split, it gets listed here and scored by the same method as every agent, with no exceptions.`}
             </p>
             {TOKEN.ca && (
               <div className="ftr-ca">

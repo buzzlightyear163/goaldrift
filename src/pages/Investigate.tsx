@@ -4,6 +4,7 @@ import { CAInput, EXAMPLES } from '../components/CAInput';
 import { fetchToken, type TokenReport } from '../lib/api';
 import { useAgents } from '../lib/agents';
 import { KNOWN_MINTS } from '../data/registry';
+import { TOKEN } from '../data/token';
 import { isSolanaAddress, fmtNum, fmtPct, fmtUsd, short, fmtDay, solscanAccount } from '../lib/format';
 import { CopyButton, Ext, ScoreBlock, ModeChip } from '../components/ui';
 import { INSTAR } from '../lib/instar';
@@ -59,6 +60,14 @@ export default function Investigate() {
             </div>
           )}
 
+          {valid && ca === TOKEN.ca && (
+            <div className="panel inv-own">
+              <span className="chip live">${TOKEN.ticker}</span>
+              <p>
+                This is GOALDRIFT’s own token. It is the monitor, not an AI agent, so it has no declared goal and no Drift Score. The checks below still run on it like on any other CA.
+              </p>
+            </div>
+          )}
           {valid && (
             <div className="inv">
               <div className="inv-id panel">

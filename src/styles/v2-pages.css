@@ -1070,3 +1070,39 @@
     gap: 4px 10px;
   }
 }
+
+/* $GOALDRIFT CA in the hero */
+.v2-ca {
+  margin-top: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: #fff;
+  font-size: 13px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+.v2-ca-t {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.v2-ca-l {
+  color: var(--ink-3);
+  font-weight: 550;
+}
+.inv-own {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  border-radius: 16px;
+}
+.inv-own p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}

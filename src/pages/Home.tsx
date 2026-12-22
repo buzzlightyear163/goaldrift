@@ -2,12 +2,13 @@ import { Link } from 'react-router-dom';
 import { useAgents } from '../lib/agents';
 import { useMemo } from 'react';
 import { Field } from '../components/Field';
+import { TOKEN } from '../data/token';
 import { fieldEvents } from '../lib/events';
 import { Monitor } from '../components/Monitor';
 import { useMarkets } from '../lib/api';
 import { LAMPORT } from '../data/registry';
 import { CAInput } from '../components/CAInput';
-import { Ext } from '../components/ui';
+import { CopyButton, Ext } from '../components/ui';
 import { fmtUsd, fmtScore } from '../lib/format';
 import { BANDS, WEIGHTS } from '../lib/drift';
 import { Badge } from '../components/Badge';
@@ -55,6 +56,13 @@ export default function Home() {
               </span>
               <span>Solana mainnet · DexScreener · agents’ own feeds</span>
             </div>
+            {TOKEN.ca && (
+              <div className="v2-ca">
+                <span className="v2-ca-t">${TOKEN.ticker}</span>
+                <span className="v2-ca-l">CA</span>
+                <CopyButton value={TOKEN.ca} />
+              </div>
+            )}
           </div>
           <p className="v2-field-cap">
             <i /> Each pulse is a real INSTAR transaction{live ? ', read live' : ', from the 21 Dec snapshot'}

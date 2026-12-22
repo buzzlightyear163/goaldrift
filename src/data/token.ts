@@ -4,7 +4,7 @@
  */
 export const TOKEN = {
   ticker: 'GOALDRIFT',
-  ca: '',
+  ca: 'BvbrsSBWoguAt1Aj9KxpGWiDpFXQud5qV3z42nt4opje',
   feeWallet: '',
   x: '',
 };
