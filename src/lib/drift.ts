@@ -247,6 +247,13 @@ export function confidence(a: AgentModel): { level: 'High' | 'Medium' | 'Low' | 
     a.chain.balanceSol != null && Math.abs(a.chain.balanceSol - a.held.sol) <= Math.max(0.05, a.held.sol * 0.01);
   const destBad = a.chain.outflows.filter((o) => o.ok === false).length;
   const hops = a.chain.outflows.filter((o) => o.mode === 'transfer').length;
+  const missing = s.missing ?? s.checked - s.found;
+  const unchecked = s.unchecked ?? 0;
+  if (missing === 0 && unchecked > s.checked * 0.05 && balOk && destBad === 0)
+    return {
+      level: 'Medium',
+      reason: `${s.found}/${s.checked} signatures confirmed so far. Public RPCs refused the rest of the lookups this minute, so nothing contradicts the feed, but the check is incomplete. It retries on the next refresh.`,
+    };
   if (ratio >= 0.95 && balOk && destBad === 0)
     return {
       level: 'High',
@@ -254,6 +261,6 @@ export function confidence(a: AgentModel): { level: 'High' | 'Medium' | 'Low' | 
     };
   return {
     level: 'Low',
-    reason: `${s.found}/${s.checked} signatures found${balOk ? '' : ', balance does not reconcile'}${destBad ? `, ${destBad} payment(s) landed outside the declaration` : ''}.`,
+    reason: `${s.found}/${s.checked} signatures found${missing ? `, ${missing} not known to mainnet` : ''}${balOk ? '' : ', balance does not reconcile'}${destBad ? `, ${destBad} payment(s) landed outside the declaration` : ''}.`,
   };
 }

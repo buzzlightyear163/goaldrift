@@ -70,7 +70,8 @@ export interface ChainCheck {
   checkedAt: string;
   balanceSol: number | null;
   usdc: number | null;
-  signatures: { checked: number; found: number; finalized: number };
+  /** missing: mainnet answered and does not know it. unchecked: every lookup was refused. */
+  signatures: { checked: number; found: number; finalized: number; missing?: number; unchecked?: number };
   outflows: { tx: string; kind: string; ok: boolean | null; detail: string; mode?: 'swap' | 'transfer'; to?: string | null; sol?: number }[];
 }
 

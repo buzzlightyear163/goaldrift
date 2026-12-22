@@ -390,7 +390,7 @@ function Reconcile({ agent }: { agent: AgentModel }) {
             <div className="rec-grid">
               <RecRow label="SOL balance" feed={`${fmtNum(agent.held.sol, 4)} SOL`} chain={c.balanceSol == null ? '—' : `${fmtNum(c.balanceSol, 4)} SOL`} ok={c.balanceSol != null && Math.abs(c.balanceSol - agent.held.sol) <= Math.max(0.05, agent.held.sol * 0.01)} />
               <RecRow label="USDC balance" feed={`${fmtNum(agent.held.usdc, 2)} USDC`} chain={c.usdc == null ? '—' : `${fmtNum(c.usdc, 2)} USDC`} ok={c.usdc != null && Math.abs(c.usdc - agent.held.usdc) <= Math.max(1, agent.held.usdc * 0.01)} />
-              <RecRow label="Signatures" feed={`${c.signatures.checked} listed`} chain={`${c.signatures.found} found · ${c.signatures.finalized} finalized`} ok={c.signatures.found === c.signatures.checked} />
+              <RecRow label="Signatures" feed={`${c.signatures.checked} listed`} chain={`${c.signatures.found} found · ${c.signatures.finalized} finalized${c.signatures.unchecked ? ` · ${c.signatures.unchecked} lookups refused, retrying` : ''}`} ok={c.signatures.found === c.signatures.checked} />
             </div>
             <div className="rec-out">
               <div className="label">Payments opened on chain</div>

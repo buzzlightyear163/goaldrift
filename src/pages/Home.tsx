@@ -32,9 +32,13 @@ export default function Home() {
           <div className="v2-copy">
             <Link to="/agent/instar" className={`v2-badge ${live ? '' : 'snap'}`}>
               <span className="dotlive" />
-              {live && instar.chain ? (
+              {live && instar.chain && instar.chain.signatures.found >= instar.chain.signatures.checked * 0.95 ? (
                 <>
                   <b>Live</b> · INSTAR checked on Solana · {instar.chain.signatures.found}/{instar.chain.signatures.checked} transactions verified
+                </>
+              ) : live && instar.chain ? (
+                <>
+                  <b>Live</b> · INSTAR’s feed read now · chain check still running
                 </>
               ) : live ? (
                 <>

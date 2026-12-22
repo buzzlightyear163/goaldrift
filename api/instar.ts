@@ -154,7 +154,24 @@ export default async function handler(_req: VercelRequest, res: VercelResponse) 
         if (x.confirmationStatus === 'finalized') fin.add(x.signature);
       }
     }
+    const addHistory = (h: Json) => {
+      for (const x of Array.isArray(h) ? h : []) {
+        if (x?.err) continue;
+        seen.add(x.signature);
+        if (x.confirmationStatus === 'finalized') fin.add(x.signature);
+      }
+    };
+    if (sigs.length && sigs.filter((x) => seen.has(x)).length < sigs.length * 0.95) {
+      // Public RPCs refuse bursts. One calmer retry on each endpoint before falling back to status lookups.
+      for (const ep of RPCS) {
+        await sleep(900);
+        addHistory(await rpc('getSignaturesForAddress', [address, { limit: 1000 }], { endpoints: [ep] }).catch(() => []));
+        if (sigs.filter((x) => seen.has(x)).length >= sigs.length * 0.95) break;
+      }
+    }
     let pending = sigs.filter((x) => !seen.has(x));
+    // A lookup that answered "no such signature" is different from one that was refused.
+    const answeredMissing = new Set<string>();
     for (const ep of RPCS) {
       if (!pending.length) break;
       const still: string[] = [];
@@ -167,7 +184,10 @@ export default async function handler(_req: VercelRequest, res: VercelResponse) 
             if (v && !v.err) {
               seen.add(x);
               if (v.confirmationStatus === 'finalized') fin.add(x);
-            } else still.push(x);
+            } else {
+              if (ep.includes('mainnet-beta')) answeredMissing.add(x);
+              still.push(x);
+            }
           });
         } catch {
           still.push(...chunk);
@@ -177,12 +197,16 @@ export default async function handler(_req: VercelRequest, res: VercelResponse) 
     }
     let found = 0;
     let finalized = 0;
+    let missing = 0;
     for (const x of sigs) {
       if (seen.has(x)) {
         sigStatus[x] = 'found';
         found++;
         if (fin.has(x)) finalized++;
-      } else sigStatus[x] = 'missing';
+      } else if (answeredMissing.has(x)) {
+        sigStatus[x] = 'missing';
+        missing++;
+      } else sigStatus[x] = 'unchecked' as 'missing';
     }
 
     // Open the most recent payments and buybacks to see where the money landed.
@@ -240,7 +264,7 @@ export default async function handler(_req: VercelRequest, res: VercelResponse) 
       checkedAt: new Date().toISOString(),
       balanceSol: Number(bal?.value ?? 0) / 1e9,
       usdc,
-      signatures: { checked: sigs.length, found, finalized },
+      signatures: { checked: sigs.length, found, finalized, missing, unchecked: sigs.length - found - missing },
       sigStatus,
       outflows,
     };
@@ -248,7 +272,9 @@ export default async function handler(_req: VercelRequest, res: VercelResponse) 
     errors.push(`Chain check unavailable: ${(e as Error).message}`);
   }
 
-  res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
+  const sg = chain?.signatures;
+  const degraded = !chain || (sg && sg.checked && sg.found / sg.checked < 0.95);
+  res.setHeader('Cache-Control', degraded ? 's-maxage=10, stale-while-revalidate=20' : 's-maxage=60, stale-while-revalidate=300');
   return res.status(200).json({
     source: 'live',
     fetchedAt: new Date().toISOString(),

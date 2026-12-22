@@ -21,6 +21,7 @@ async function getJson<T>(url: string, ms = 20000): Promise<T> {
 type FeedState = { feed: InstarFeed; loading: boolean; error: string | null };
 let feedPromise: Promise<InstarFeed> | null = null;
 let feedCache: FeedState | null = null;
+let quickRetries = 0;
 const listeners = new Set<(s: FeedState) => void>();
 
 function loadFeed(force = false) {
@@ -29,6 +30,13 @@ function loadFeed(force = false) {
     .then((feed) => {
       feedCache = { feed, loading: false, error: null };
       listeners.forEach((l) => l(feedCache!));
+      // A chain check that public RPCs half-refused is retried sooner than the usual 90 seconds.
+      const sg = (feed as InstarFeed & { chain?: { signatures?: { checked: number; found: number } } | null }).chain?.signatures;
+      const degraded = feed.source === 'live' && (!sg || (sg.checked > 0 && sg.found / sg.checked < 0.95));
+      if (degraded && quickRetries < 6) {
+        quickRetries++;
+        window.setTimeout(() => loadFeed(true), 15_000);
+      }
       return feed;
     })
     .catch((e: Error) => {
