@@ -26,7 +26,7 @@ const listeners = new Set<(s: FeedState) => void>();
 
 function loadFeed(force = false) {
   if (feedPromise && !force) return feedPromise;
-  feedPromise = getJson<InstarFeed>('/api/instar')
+  feedPromise = getJson<InstarFeed>('/api/instar', 32000)
     .then((feed) => {
       feedCache = { feed, loading: false, error: null };
       listeners.forEach((l) => l(feedCache!));
