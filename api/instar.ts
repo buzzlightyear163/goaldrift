@@ -11,6 +11,8 @@ const FEED = 'https://instar.lamportrobotics.com/api/state';
 const WALLET = 'HtZJ8d8YsAL4k1twhYHnvspSjt6KELTPN9zaC94pXBTE';
 const CARD = '54L7eVEuAz7rpdAh27N4DVbKsLBU36nWjjso3tgnB1oK';
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+/** INSTAR's USDC associated token account (derived from WALLET + USDC), for when owner lookups are refused. */
+const USDC_ATA = '2zvMwmfhsRbFxGJrren5yWPKnekvxiu7hzx98r68d3uF';
 const LAMPORT = 'D4CzGsZgusVj2K8R1its5H8WWdo9mazbDwBc6qvsmfun';
 const RPCS = [process.env.SOLANA_RPC, 'https://api.mainnet-beta.solana.com', 'https://solana-rpc.publicnode.com'].filter(
   Boolean,
@@ -128,13 +130,18 @@ export default async function handler(_req: VercelRequest, res: VercelResponse) 
     const sigs: string[] = ledger.map((r: Json) => r.tx).filter(Boolean);
     const [bal, tokens, ...histories] = await Promise.all([
       rpc('getBalance', [address, { commitment: 'confirmed' }]),
-      rpc('getTokenAccountsByOwner', [address, { mint: USDC }, { encoding: 'jsonParsed', commitment: 'confirmed' }]),
+      // Some public RPCs refuse owner lookups (403). Fall back to the known token account, and never let USDC sink the whole check.
+      rpc('getTokenAccountsByOwner', [address, { mint: USDC }, { encoding: 'jsonParsed', commitment: 'confirmed' }]).catch(async () => {
+        if (address !== WALLET) return null;
+        const b = await rpc('getTokenAccountBalance', [USDC_ATA, { commitment: 'confirmed' }]).catch(() => null);
+        return b ? { value: [{ account: { data: { parsed: { info: { tokenAmount: { uiAmount: b?.value?.uiAmount ?? 0 } } } } } }] } : null;
+      }),
       ...RPCS.map((ep) => rpc('getSignaturesForAddress', [address, { limit: 1000 }], { endpoints: [ep] }).catch(() => [])),
     ]);
-    const usdc = (tokens?.value ?? []).reduce(
-      (s: number, a: Json) => s + Number(a?.account?.data?.parsed?.info?.tokenAmount?.uiAmount ?? 0),
-      0,
-    );
+    const usdc =
+      tokens == null
+        ? null
+        : (tokens?.value ?? []).reduce((s: number, a: Json) => s + Number(a?.account?.data?.parsed?.info?.tokenAmount?.uiAmount ?? 0), 0);
 
     // Signatures: first the wallet's own history (proves each one touched this wallet), then a status lookup for the rest.
     const sigStatus: Record<string, 'found' | 'missing'> = {};

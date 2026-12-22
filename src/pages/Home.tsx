@@ -36,6 +36,10 @@ export default function Home() {
                 <>
                   <b>Live</b> · INSTAR checked on Solana · {instar.chain.signatures.found}/{instar.chain.signatures.checked} transactions verified
                 </>
+              ) : live ? (
+                <>
+                  <b>Live</b> · INSTAR’s feed read now · chain check unavailable this minute
+                </>
               ) : (
                 <>
                   <b>Snapshot</b> · live chain checks run on the deployed site
