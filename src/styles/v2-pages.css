@@ -1106,3 +1106,40 @@
   line-height: 1.55;
   color: var(--ink-2);
 }
+
+/* X links */
+.hdr-x {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  background: #fff;
+  color: var(--ink);
+  transition: border-color 0.2s, color 0.2s;
+}
+.hdr-x:hover {
+  border-color: var(--ink);
+}
+.ftr2-x {
+  display: inline-flex;
+  margin-top: 14px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--ink);
+}
+.ftr2-x:hover {
+  color: var(--accent);
+}
+.hdr-sheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+}
+@media (max-width: 640px) {
+  .hdr-right .hdr-x {
+    display: none;
+  }
+}

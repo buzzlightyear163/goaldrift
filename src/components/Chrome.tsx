@@ -54,6 +54,11 @@ export function Header() {
         </nav>
         <div className="hdr-right">
           <FeedPill />
+          {TOKEN.x && (
+            <a href={TOKEN.x} className="hdr-x" target="_blank" rel="noopener noreferrer" aria-label="GOALDRIFT on X">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.3 22H3.2l7.3-8.3L2.8 2h6.4l4.4 5.9L18.9 2zm-1.1 18h1.7L7.3 3.9H5.5L17.8 20z"/></svg>
+            </a>
+          )}
           <Link to="/investigate" className="btn btn-solid btn-sm hdr-cta">
             Paste a CA
           </Link>
@@ -73,6 +78,11 @@ export function Header() {
           ))}
           <div className="hdr-sheet-foot">
             <FeedPill />
+            {TOKEN.x && (
+              <a href={TOKEN.x} target="_blank" rel="noopener noreferrer" className="link">
+                @Goaldriftapp on X
+              </a>
+            )}
           </div>
         </nav>
       </div>
@@ -108,6 +118,11 @@ export function Footer() {
               <span>CA</span> <CopyButton value={TOKEN.ca} full />
             </div>
           )}
+          {TOKEN.x && (
+            <a href={TOKEN.x} target="_blank" rel="noopener noreferrer" className="ftr2-x">
+              Follow @Goaldriftapp on X
+            </a>
+          )}
         </div>
         <div>
           <h4>Product</h4>
@@ -132,13 +147,6 @@ export function Footer() {
             <li>Solana mainnet RPC</li>
             <li>DexScreener API</li>
             <li>Agents’ own public feeds</li>
-            {TOKEN.x && (
-              <li>
-                <a href={TOKEN.x} target="_blank" rel="noopener noreferrer">
-                  X
-                </a>
-              </li>
-            )}
           </ul>
         </div>
         <div>
